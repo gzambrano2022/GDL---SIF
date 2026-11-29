@@ -23,6 +23,8 @@ def parse_args():
                         help="Ruta a la imagen de la habitación.")
     parser.add_argument("--modo", type=str, default="sin_controlnet", choices=MODOS,
                         help="base: compositing+sombra sin difusión | sin_controlnet | controlnet | comparar (ambos).")
+    parser.add_argument("--lora", type=str, default=None, help="Ruta al archivo .safetensors del LoRA de sombras.")
+    parser.add_argument("--lora-scale", type=float, default=None, help="Intensidad del LoRA (por defecto 0.8).")
     return parser.parse_args()
 
 
@@ -47,7 +49,8 @@ def ejecutar_pipeline(producto_in: str, habitacion_in: str, modo: str = "sin_con
     out_producto = os.path.join(carpeta, "producto_sin_fondo.png")
     out_profundidad = os.path.join(carpeta, "profundidad.png")
     out_mascara = os.path.join(carpeta, "mascara.png")
-    out_final = os.path.join(carpeta, f"resultado_{modo}.png")
+    etiqueta = "_lora" if modo != "base" and os.environ.get("SIF_LORA_PATH", "").strip() else ""
+    out_final = os.path.join(carpeta, f"resultado_{modo}{etiqueta}.png")
 
     # --- M1: extracción del producto ---
     if REUSAR_INTERMEDIOS and os.path.exists(out_producto):
@@ -85,6 +88,10 @@ def ejecutar_pipeline(producto_in: str, habitacion_in: str, modo: str = "sin_con
 
 def main():
     args = parse_args()
+    if args.lora is not None:
+        os.environ["SIF_LORA_PATH"] = args.lora
+    if args.lora_scale is not None:
+        os.environ["SIF_LORA_SCALE"] = str(args.lora_scale)
     print(f"Iniciando pipeline (M1 -> M2 -> M3 -> M4) en modo '{args.modo}'...\n")
     resultado = ejecutar_pipeline(args.producto, args.habitacion, args.modo)
     print("\nPipeline terminado con éxito.")

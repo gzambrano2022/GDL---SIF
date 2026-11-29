@@ -1302,6 +1302,19 @@ def _cargar_pipeline(con_controlnet: bool):
             safety_checker=None, requires_safety_checker=False,
         )
 
+    # LoRA opcional: se carga antes del CPU offload. Sin variable, el flujo original no cambia.
+    lora_file = os.environ.get("SIF_LORA_PATH", "").strip()
+    if lora_file:
+        lora_file = os.path.abspath(lora_file)
+        if not os.path.isfile(lora_file):
+            raise FileNotFoundError(f"Adaptador LoRA no encontrado: {lora_file}")
+        lora_scale = float(os.environ.get("SIF_LORA_SCALE", "0.8"))
+        if not 0 <= lora_scale <= 2:
+            raise ValueError("SIF_LORA_SCALE debe estar entre 0 y 2")
+        pipe.load_lora_weights(os.path.dirname(lora_file), weight_name=os.path.basename(lora_file), adapter_name="sombras")
+        pipe.set_adapters(["sombras"], adapter_weights=[lora_scale])
+        print(f"LoRA sombras cargado: {lora_file} (scale={lora_scale})")
+
     pipe.scheduler = DDIMScheduler.from_config(pipe.scheduler.config)
     if device == "cuda":
         pipe.enable_attention_slicing()
